@@ -41,8 +41,8 @@
 	},
 	"author": "CloudCannon <support@cloudcannon.com>",
 	"devDependencies": {
-		"@biomejs/biome": "2.6.8",
-		"@types/node": "26.6.6",
+		"@biomejs/biome": "2.6.9",
+		"@types/node": "26.6.11",
 		"toolproof": "0.20.0",
 		"typescript": "7.0.2"
 	},
@@ -67,7 +67,7 @@
 		"@cloudcannon/sdk": "0.0.14",
 		"chokidar": "6.0.0",
 		"citty": "0.2.2",
-		"ignore": "7.0.16",
+		"ignore": "7.0.17",
 		"yaml": "2.9.1"
 	}
 }
