@@ -205,11 +205,12 @@ export function validateRequest(
 		return new Response('Forbidden', { status: 403 });
 	}
 
-	if (!MUTATING_METHODS.has(req.method ?? 'GET')) {
-		return null;
-	}
-
-	if (!isAllowedHost(req.headers.origin, boundHost, port)) {
+	const origin = req.headers.origin;
+	if (origin) {
+		if (!isAllowedHost(origin, boundHost, port)) {
+			return new Response('Forbidden', { status: 403 });
+		}
+	} else if (MUTATING_METHODS.has(req.method ?? 'GET')) {
 		return new Response('Forbidden', { status: 403 });
 	}
 

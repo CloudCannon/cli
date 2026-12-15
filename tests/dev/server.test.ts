@@ -80,6 +80,19 @@ describe('validateRequest', () => {
 		assert.equal(validateRequest(req, BOUND_HOST, PORT), null);
 	});
 
+	it('allows reads without an origin', () => {
+		const req = request('GET', { host: `localhost:${PORT}` });
+		assert.equal(validateRequest(req, BOUND_HOST, PORT), null);
+	});
+
+	it('rejects cross-origin reads', () => {
+		const req = request('GET', {
+			host: `localhost:${PORT}`,
+			origin: 'http://evil.example',
+		});
+		assert.equal(validateRequest(req, BOUND_HOST, PORT)?.status, 403);
+	});
+
 	it('rejects reads from an unknown host', () => {
 		const req = request('GET', { host: `evil.example:${PORT}` });
 		assert.equal(validateRequest(req, BOUND_HOST, PORT)?.status, 403);
