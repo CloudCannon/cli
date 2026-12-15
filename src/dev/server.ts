@@ -49,6 +49,9 @@ interface FileOperationsBody {
 	allow_overwrite?: boolean;
 }
 
+const MUTATING_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
+
 const SSE_CLIENTS: Set<ServerResponse> = new Set();
 const UPDATED_REMOTELY: Record<string, boolean> = {};
 const ROUTES = {
@@ -145,6 +148,74 @@ async function serveTemplate(filename: string): Promise<Response> {
 	});
 }
 
+const DEFAULT_HTTP_PORT = 80;
+
+function normalizeHostname(hostname: string): string {
+	const value = hostname.toLowerCase();
+	return value.includes(':') && !value.startsWith('[') ? `[${value}]` : value;
+}
+
+export function isAllowedHost(host: string | undefined, boundHost: string, port: number): boolean {
+	if (!host) {
+		return false;
+	}
+
+	let rawUrl = host;
+	if (!rawUrl.startsWith('http://')) {
+		rawUrl = `http://${rawUrl}`;
+	}
+
+	let url: URL;
+	try {
+		url = new URL(rawUrl);
+	} catch {
+		return false;
+	}
+
+	if (
+		url.protocol !== 'http:' ||
+		url.username ||
+		url.password ||
+		url.pathname !== '/' ||
+		url.search ||
+		url.hash
+	) {
+		return false;
+	}
+
+	const urlPort = url.port ? Number(url.port) : DEFAULT_HTTP_PORT;
+	if (urlPort !== port) {
+		return false;
+	}
+
+	const normalized = normalizeHostname(url.hostname);
+	if (LOOPBACK_HOSTS.includes(normalized)) {
+		return true;
+	}
+
+	return normalizeHostname(boundHost) === normalized;
+}
+
+export function validateRequest(
+	req: IncomingMessage,
+	boundHost: string,
+	port: number
+): Response | null {
+	if (!isAllowedHost(req.headers.host, boundHost, port)) {
+		return new Response('Forbidden', { status: 403 });
+	}
+
+	if (!MUTATING_METHODS.has(req.method ?? 'GET')) {
+		return null;
+	}
+
+	if (!isAllowedHost(req.headers.origin, boundHost, port)) {
+		return new Response('Forbidden', { status: 403 });
+	}
+
+	return null;
+}
+
 function broadcastSse(event: string, data: unknown): void {
 	if (SSE_CLIENTS.size === 0) return;
 	const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -162,7 +233,6 @@ function handleSseRequest(req: IncomingMessage, res: ServerResponse): void {
 		'Content-Type': 'text/event-stream',
 		'Cache-Control': 'no-store',
 		Connection: 'keep-alive',
-		'Access-Control-Allow-Origin': '*',
 		'X-Accel-Buffering': 'no',
 	});
 	// Comment frame keeps the connection alive and flushes headers.
@@ -486,10 +556,17 @@ export async function startDevServer(
 	const checkedOutputPath = checkPath(cwd, outputPath);
 
 	const watcher = liveSync ? await startFileWatcher(cwd, checkedOutputPath) : null;
+	let actualPort = port;
 	const server = createServer(async (req, res) => {
-		const url = getRequestURL(req);
-
 		try {
+			const rejection = validateRequest(req, host, actualPort);
+			if (rejection) {
+				await sendResponse(res, rejection);
+				return;
+			}
+
+			const url = getRequestURL(req);
+
 			if (testRoute(ROUTES.apiEvents, url)) {
 				handleSseRequest(req, res);
 				return;
@@ -527,7 +604,7 @@ export async function startDevServer(
 	});
 
 	const addr = server.address();
-	const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+	actualPort = typeof addr === 'object' && addr ? addr.port : port;
 	const url = `http://${getDisplayHost(host)}:${actualPort}`;
 
 	console.log(`${text.good('CloudCannon dev server running at')} ${text.em(url)}`);
