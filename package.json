@@ -59,7 +59,7 @@
 	},
 	"license": "ISC",
 	"dependencies": {
-		"@bomb.sh/tab": "0.0.23",
+		"@bomb.sh/tab": "0.0.24",
 		"@clack/prompts": "1.9.0",
 		"@cloudcannon/configuration-loader": "0.0.17",
 		"@cloudcannon/configuration-types": "0.0.70",
