@@ -209,7 +209,7 @@ const migrateRedirectSitesToSubdomainsCommand = defineCommand({
 			const domain = domains[i];
 			spinner.message(`Checking ${domain.base_domain} (${i + 1}/${domains.length})`);
 			for (const site of sites) {
-				if (!siteBelongsToBaseDomain(site, domain.base_domain)) {
+				if (!domain.base_domain || !siteBelongsToBaseDomain(site, domain.base_domain)) {
 					continue;
 				}
 				const redirect = await siteRedirectLocation(site, client);
