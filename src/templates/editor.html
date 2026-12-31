@@ -65,6 +65,10 @@
 
             function loadInnerEditor() {
                 const page = window.location.hash.slice(1).split("?")[0];
+                const url = new URL(window.parent.location.hash.split(':').pop(), 'https://example.com').searchParams.get('url');
+
+                document.getElementById('editor-iframe').ownerDocument.defaultView.history.replaceState({}, null, url);
+
                 fetch(page)
                     .then((res) => res.text())
                     .then((content) => {
